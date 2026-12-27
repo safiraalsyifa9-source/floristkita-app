@@ -6,7 +6,13 @@ use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\AIChatController;
 use Illuminate\Support\Facades\Route;
+
+// ==================== AI CHATBOT FLORISTKITA ====================
+Route::post('/ai-chat', [AIChatController::class, 'sendMessage'])
+    ->middleware('throttle:20,1')
+    ->name('ai.chat');
 
 // ==================== HALAMAN PUBLIK ====================
 Route::controller(PublicController::class)->group(function () {
