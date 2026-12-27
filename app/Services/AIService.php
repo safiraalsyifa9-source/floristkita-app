@@ -38,14 +38,24 @@ class AIService
         );
 
         if ($response->failed()) {
+            $body = mb_substr($response->body(), 0, 500);
             throw new \RuntimeException(
-                'AI gagal merespons: ' . $response->status()
+                'AI gagal merespons: ' . $response->status() . ' | ' . $body
             );
         }
 
-        return $response->json(
-            'candidates.0.content.parts.0.text',
-            'Maaf, saya belum bisa menjawab pertanyaan tersebut.'
-        );
+        $parts = $response->json('candidates.0.content.parts', []);
+        if (is_array($parts)) {
+            foreach ($parts as $part) {
+                if (!empty($part['thought'])) {
+                    continue;
+                }
+                if (isset($part['text']) && trim((string) $part['text']) !== '') {
+                    return (string) $part['text'];
+                }
+            }
+        }
+
+        return 'Maaf, saya belum bisa menjawab pertanyaan tersebut.';
     }
 }

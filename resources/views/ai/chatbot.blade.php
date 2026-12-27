@@ -189,20 +189,42 @@ document.addEventListener('DOMContentLoaded', function () {
         const loading = addMessage('AI sedang mengetik...', 'ai-bot');
 
         try {
-            const response = await fetch("{{ route('ai.chat') }}", {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+            const response = await fetch("{{ route('ai.chat', [], false) }}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    'X-CSRF-TOKEN': csrfToken
                 },
                 body: JSON.stringify({ message: message })
             });
 
-            const data = await response.json();
-            loading.textContent = data.reply || 'Maaf, terjadi kesalahan.';
+            const rawText = await response.text();
+            let data = null;
+
+            try {
+                data = JSON.parse(rawText);
+            } catch (parseError) {
+                console.error('AI response bukan JSON (HTTP ' + response.status + '):', rawText.slice(0, 300));
+                loading.textContent = 'Maaf, koneksi AI sedang bermasalah (HTTP ' + response.status + ').';
+                return;
+            }
+
+            if (response.status === 419) {
+                loading.textContent = 'Sesi Anda telah berakhir. Silakan muat ulang halaman lalu coba lagi.';
+                return;
+            }
+
+            if (response.status === 429) {
+                loading.textContent = 'Terlalu banyak pesan. Mohon tunggu sebentar sebelum mengirim lagi.';
+                return;
+            }
+
+            loading.textContent = data?.reply || 'Maaf, terjadi kesalahan.';
 
         } catch (error) {
+            console.error('AI fetch error:', error);
             loading.textContent = 'Maaf, koneksi AI sedang bermasalah.';
         }
     });

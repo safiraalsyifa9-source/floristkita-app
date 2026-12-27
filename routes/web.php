@@ -10,9 +10,33 @@ use App\Http\Controllers\AIChatController;
 use Illuminate\Support\Facades\Route;
 
 // ==================== AI CHATBOT FLORISTKITA ====================
-Route::post('/ai-chat', [AIChatController::class, 'sendMessage'])
+Route::post('/asisten-ai', [AIChatController::class, 'sendMessage'])
     ->middleware('throttle:20,1')
     ->name('ai.chat');
+
+// ==================== FALLBACK FILE STORAGE (SHARED HOSTING / TANPA SYMLINK) ====================
+Route::get('/storage/{path}', function (string $path) {
+    $segments = explode('/', str_replace('\\', '/', $path));
+    foreach ($segments as $segment) {
+        if ($segment === '' || $segment === '.' || $segment === '..' || str_starts_with($segment, '.')) {
+            abort(404);
+        }
+    }
+
+    $baseDir = realpath(storage_path('app/public'));
+    if ($baseDir === false) {
+        abort(404);
+    }
+
+    $fullPath = realpath($baseDir . DIRECTORY_SEPARATOR . implode(DIRECTORY_SEPARATOR, $segments));
+    if ($fullPath === false || !str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR) || !is_file($fullPath)) {
+        abort(404);
+    }
+
+    return response()->file($fullPath, [
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->where('path', '.*')->name('storage.fallback');
 
 // ==================== HALAMAN PUBLIK ====================
 Route::controller(PublicController::class)->group(function () {
